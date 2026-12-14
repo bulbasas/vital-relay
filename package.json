@@ -1,6 +1,6 @@
 {
   "name": "vital-relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Open-source, zero-storage MCP relay between AI assistants and the Vital Relay iPhone app (Apple Health).",
@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "sim": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/simulate-iphone.ts",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "probe": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/mcp-probe.ts"
+    "probe": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/mcp-probe.ts",
+    "hash-password": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/hash-password.ts"
   },
   "dependencies": {
     "@fastify/static": "^10.1.7",

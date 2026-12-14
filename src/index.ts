@@ -8,11 +8,13 @@ import { Hub } from "./hub.ts";
 import { Apns } from "./apns.ts";
 import { registerApi } from "./api.ts";
 import { registerMcp } from "./mcp.ts";
+import { registerDebug } from "./debug.ts";
+import { registerOAuth } from "./oauth.ts";
 
 // URLs can carry connection secrets (/mcp/<secret>) — never log them.
 const redact = (url: string) => url.replace(/\/mcp\/[^/?#]+/, "/mcp/[secret]").replace(/\?.*$/, "");
 
-const scrub = (s: string) => s.replace(/rly_[\w-]+/g, "rly_[secret]").replace(/\/mcp\/[^\s"'/?#]+/g, "/mcp/[secret]");
+const scrub = (s: string) => s.replace(/(rly|vra|vrr|vrs)_[\w-]+/g, "$1_[secret]").replace(/\/mcp\/[^\s"'/?#]+/g, "/mcp/[secret]");
 
 const app = Fastify({
   trustProxy: config.trustProxy,
@@ -41,18 +43,30 @@ const app = Fastify({
   },
 });
 
+// The iOS app sends Content-Type: application/json on every request, including a DELETE with no body;
+// Fastify's default parser answers that with 400, so an empty JSON body means "no body" here.
+app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
+  if (body === "") return done(null, undefined);
+  try {
+    done(null, JSON.parse(body as string));
+  } catch {
+    // JSON.parse quotes the input in its message, and error messages reach the logs: a fixed text instead
+    done(Object.assign(new Error("Invalid JSON body"), { statusCode: 400 }), undefined);
+  }
+});
+
 const store = new Store(config.dbPath);
-const apns = new Apns(config.apns);
+const apns = new Apns(config.apns, (msg, data) => app.log.info(data, msg));
 const hub = new Hub({
   approvalWaitMs: config.approvalWaitMs,
-  pendingTtlMs: config.pendingTtlMs,
   maxResultBytes: config.maxResultBytes,
   serverVersion: config.version,
-  canPush: (d) => apns.enabled && !!d.apns_token && (config.devPushForAll || (d.pro_until ?? 0) > Date.now()),
-  notify: (d, r) => apns.notifyRequest(d, r, config.pendingTtlMs),
+  canPush: (d) => apns.enabled && !!d.apns_token,
+  notify: (d, r, mode) => apns.notifyRequest(d, r, mode),
+  touch: (id) => store.touchDevice(id),
   log: (msg, data) => app.log.info(data ?? {}, msg),
+  debug: config.debug,
 });
-const beat = setInterval(() => hub.heartbeat(), 25_000);
 
 // Strict headers for the landing page: everything is first-party.
 const CSP = [
@@ -73,7 +87,8 @@ app.addHook("onSend", async (req, reply, payload) => {
   reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
   const ct = String(reply.getHeader("content-type") ?? "");
   if (ct.startsWith("text/html")) {
-    reply.header("Content-Security-Policy", CSP);
+    // the OAuth pages set their own (form-action must include the client's return address)
+    if (!reply.getHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", CSP);
     reply.header("X-Frame-Options", "DENY");
   }
   return payload;
@@ -82,6 +97,8 @@ app.addHook("onSend", async (req, reply, payload) => {
 await app.register(websocket, { options: { maxPayload: config.maxResultBytes * 2 } });
 registerApi(app, { store, hub, config });
 registerMcp(app, { store, hub, config });
+registerOAuth(app, { store, config });
+if (config.debug) registerDebug(app, { store, hub, config });
 
 // our own 404: Fastify's default one logs the raw URL (which may carry a secret)
 app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "not found" }));
@@ -95,7 +112,6 @@ await app.register(fastifyStatic, {
 });
 
 const shutdown = async () => {
-  clearInterval(beat);
   hub.close();
   apns.close();
   await app.close();
@@ -105,4 +121,4 @@ process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
 await app.listen({ port: config.port, host: config.host });
-app.log.info({ publicUrl: config.publicUrl, apns: apns.enabled, stats: store.stats() }, "relay ready");
+app.log.info({ publicUrl: config.publicUrl, apns: apns.enabled, debug: config.debug, stats: store.stats() }, "relay ready");

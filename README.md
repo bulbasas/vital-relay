@@ -16,7 +16,7 @@ relay does with health data (nothing, beyond forwarding it) and run their own.
 | | Where | What |
 |---|---|---|
 | ✅ stored | SQLite (`DB_PATH`) | random device id + **hash** of its secret; AI connections (label, self-reported client name, **hash** of the token, timestamps); optional APNs token; Pro expiry; landing-page waitlist emails |
-| ⏳ in memory only | process RAM | open phone sockets; tool calls waiting for the phone (≤ 40 s); answers not yet collected by the AI (≤ 10 min, handed out **once**, then dropped) |
+| ⏳ in memory only | process RAM | open phone sockets; tool calls waiting for the phone (≤ 40 s); a request and its answer at most 10 min from the AI's call (`REQUEST_TTL_MS`; the answer is handed out **once**, then dropped) |
 | ❌ never | — | health data on disk, tool arguments or answers in logs, accounts, names, emails of app users, analytics, third-party requests |
 | 📝 logged | stdout (JSON) | method, path (MCP secrets replaced by `[secret]`), status, latency, client IP |
 
@@ -26,13 +26,20 @@ plain text). That is exactly why the code is public.
 ## How a request flows
 1. The user creates a connection in the app → gets a secret MCP URL (`/mcp/rly_…`) or bearer token for one AI.
 2. The AI calls a tool, e.g. `get_sleep`. The relay validates arguments and ranges, then:
-   - **app open** → forwards the call over the phone's WebSocket and waits up to 40 s;
-   - **app closed + push enabled** → sends a visible notification (“Claude asks for: Sleep · last 7 nights”);
-     the user approves with Face ID and the phone posts the answer;
+   - **app open** (socket heard from within 15 s — the relay pings every 10 s and drops a socket after two silent
+     intervals) → forwards the call over the phone's WebSocket and waits up to 40 s;
+   - **app closed + push enabled** → sends a visible notification (“Claude asks for: Sleep · last 7 nights”) that
+     expires with the request; the user approves with Face ID and the phone posts the answer;
    - otherwise → tells the AI the phone is offline.
 3. The phone checks that AI's permissions, reads HealthKit, optionally shows the user the computed answer, and replies
    with a receipt id (`#a4f2`) that matches an entry in the phone's ledger.
 4. If the phone is slower than 40 s, the AI gets `request_id` and collects the answer with `get_pending_result`.
+5. 10 minutes after the AI's call the request is gone: the relay forgets it and its answer, refuses a late answer,
+   and the app refuses to run it even if its notification is tapped later.
+
+Every tool result also carries `timing` (in `structuredContent` and as a last text item):
+`{ "channel": "live|push|none", "relay_ms", "phone_ms", "wait_approval_ms", "total_ms" }`, plus `held_ms` when the
+answer waited on the relay for `get_pending_result`.
 
 ## MCP tools
 `health_overview` · `get_metric_series` · `list_workouts` · `get_workout` · `get_sleep` · `list_available_metrics` ·
@@ -75,14 +82,13 @@ mode (app open) out of the box.
 | `PORT` / `HOST` | `8083` / `0.0.0.0` | |
 | `DB_PATH` | `./data/relay.sqlite` | |
 | `APPROVAL_WAIT_MS` | `40000` | how long a tool call waits for the phone |
-| `PENDING_TTL_MS` | `600000` | how long an uncollected answer stays in RAM |
 | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_PATH`, `APNS_TOPIC`, `APNS_ENV` | empty | push (optional) |
 | `BRAND_NAME` | `Vital Relay` | name used in messages to the AI |
 
 ## Phone protocol
 JSON over WebSocket (`GET /v1/ws`, `Authorization: Bearer <device token>`), contract in
 [`src/protocol.ts`](src/protocol.ts). REST: `POST /v1/devices`, `GET|POST|DELETE /v1/connections`,
-`PUT /v1/push-token`, `POST /v1/answers`, `DELETE /v1/devices/me`.
+`PUT /v1/push-token`, `GET /v1/pending` (requests waiting for this phone), `POST /v1/answers`, `DELETE /v1/devices/me`.
 
 ## Security
 See [SECURITY.md](SECURITY.md). Please report vulnerabilities privately.

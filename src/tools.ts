@@ -144,7 +144,8 @@ export const TOOLS: ToolDef[] = [
       description: z.string().min(1).max(300).describe("One or two sentences the user will read: what it measures and how to read it."),
       higher_is_better: z.boolean().optional(),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false, title: "Create a custom metric" },
+    // "create or update": a metric with the same name is replaced, so it counts as destructive (catalog rules)
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false, title: "Create a custom metric" },
   },
   {
     name: "list_custom_metrics",
@@ -172,7 +173,7 @@ export const TOOLS: ToolDef[] = [
     name: "relay_status",
     title: "Relay status",
     description:
-      "Whether the user's phone can answer right now: 'live' (app open), 'notify' (requests arrive as notifications to approve) or 'offline'. Call it when a request failed or before a long analysis.",
+      "Whether the user's phone can answer right now: 'live' (app open and heard from within the last 15 seconds), 'notify' (requests arrive as notifications to approve) or 'offline'. Call it when a request failed or before a long analysis.",
     inputSchema: {},
     annotations: { ...READ, title: "Relay status" },
     serverSide: true,
@@ -181,7 +182,7 @@ export const TOOLS: ToolDef[] = [
     name: "get_pending_result",
     title: "Get a pending answer",
     description:
-      "Fetch the answer to an earlier request that was waiting for the user's approval on their phone. Waits up to about 25 seconds. Answers are kept in memory for 10 minutes, then dropped.",
+      "Fetch the answer to an earlier request that was waiting for the user's approval on their phone. Waits up to about 25 seconds. A request and its answer are dropped 10 minutes after the request was made.",
     inputSchema: { request_id: z.string().regex(/^r_[A-Za-z0-9_-]{4,20}$/) },
     annotations: { ...READ, title: "Get a pending answer" },
     serverSide: true,

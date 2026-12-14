@@ -1,7 +1,8 @@
 services:
   relay:
     build: .
-    image: vital-relay:latest
+    # a second stand on the same host (IMAGE_TAG, HOST_PORT in its .env) must not retag or collide with this one
+    image: vital-relay:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -11,9 +12,10 @@ services:
       # only reachable through the host's nginx, which overwrites X-Forwarded-For
       TRUST_PROXY: "true"
     ports:
-      - "127.0.0.1:8083:8083"
+      - "127.0.0.1:${HOST_PORT:-8083}:8083"
     volumes:
       - relay-data:/app/data
+      - ./secrets:/app/secrets:ro   # APNs key (deploy.sh APNS_KEY=…); empty → push off
     read_only: true
     tmpfs:
       - /tmp

@@ -5,11 +5,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Config } from "./config.ts";
-import type { Connection, Device, Store } from "./db.ts";
-import type { Hub, Outcome } from "./hub.ts";
-import { TOOLS, checkRange, describeRequest } from "./tools.ts";
+import { DEMO_DEVICE_ID, type Connection, type Device, type Store } from "./db.ts";
+import { relayOnly, type Channel, type Hub, type Outcome, type Timing } from "./hub.ts";
+import { TOOLS, checkRange, describeRequest, type ToolDef } from "./tools.ts";
 import { FormulaError, parse } from "./formula.ts";
-import { Limiter } from "./api.ts";
+import { Limiter, bearerOf } from "./api.ts";
+import { answer as demoAnswer } from "./demo-phone.ts";
 
 export const BRAND = process.env.BRAND_NAME ?? "Vital Relay";
 
@@ -23,7 +24,20 @@ const INSTRUCTIONS = `${BRAND} reads the user's health data live from their phon
 
 const text = (t: string, isError = false): CallToolResult => ({ content: [{ type: "text", text: t }], isError });
 
+/** Every answer says where its time went. A separate content item: the phone's own text goes out byte for byte. */
+function withTiming(r: CallToolResult, timing: Timing): CallToolResult {
+  return {
+    ...r,
+    content: [...r.content, { type: "text", text: JSON.stringify({ timing }) }],
+    structuredContent: { ...r.structuredContent, timing },
+  };
+}
+
 function render(outcome: Outcome, label: string): CallToolResult {
+  return withTiming(body(outcome, label), outcome.timing);
+}
+
+function body(outcome: Outcome, label: string): CallToolResult {
   switch (outcome.status) {
     case "ok":
       return outcome.result as CallToolResult;
@@ -43,20 +57,81 @@ function render(outcome: Outcome, label: string): CallToolResult {
       return text(
         `Waiting for the user to approve this on their phone (request_id: ${outcome.requestId}). ` +
           `Tell the user to check their phone, then call get_pending_result with request_id "${outcome.requestId}". ` +
-          `The answer is held in memory for 10 minutes.`,
+          `The request and its answer expire 10 minutes after it was made.`,
       );
     case "offline":
+      if (outcome.reason === "no_socket") return text("The phone has no live socket right now (the request was sent to the live channel only).", true);
       return text(
         outcome.reason === "push_failed"
           ? `The user's phone could not be reached (notification failed). Ask them to open the ${BRAND} app — it answers while open.`
           : `The user's phone is offline. Ask them to open the ${BRAND} app and keep it on screen (live mode), then try again. ` +
-              `With ${BRAND} Pro, requests arrive as notifications to approve while the app is closed.`,
+              `If they turn on "Requests while the app is closed" in the app's Settings, requests arrive as notifications to approve.`,
         true,
       );
   }
 }
 
-function buildServer(ctx: { store: Store; hub: Hub; config: Config; connection: Connection; device: Device }) {
+export type ToolContext = { store: Store; hub: Hub; config: Config; connection: Connection; device: Device };
+
+/** One tool call as the AI makes it. MCP and the debug page both come through here; `channel` is the debug override. */
+export async function callTool(
+  ctx: ToolContext,
+  def: ToolDef,
+  args: Record<string, unknown>,
+  signal?: AbortSignal,
+  channel?: Channel,
+): Promise<CallToolResult> {
+  const started = Date.now();
+  const local = (r: CallToolResult) => withTiming(r, relayOnly(started));
+  if (def.name === "relay_status") return local(relayStatus(ctx));
+  if (def.name === "get_pending_result") {
+    const r = await ctx.hub.collect(ctx.connection.id, String(args.request_id), 25_000, signal);
+    if (r === "unknown") return local(text("Unknown or expired request_id. Ask the question again.", true));
+    return render(r, ctx.connection.label);
+  }
+  const bad = checkRange(def, args);
+  if (bad) return local(text(bad, true));
+  if (def.name === "define_metric") {
+    // syntax errors come back instantly, without bothering the phone
+    try {
+      parse(String(args.expression), "any");
+    } catch (e) {
+      if (e instanceof FormulaError) return local(text(`Formula error: ${e.message}`, true));
+      throw e;
+    }
+  }
+  if (ctx.device.id === DEMO_DEVICE_ID) return render(demoOutcome(def.name, args, started), ctx.connection.label);
+  const outcome = await ctx.hub.call({
+    device: ctx.device,
+    connection: ctx.connection,
+    tool: def.name,
+    args,
+    summary: describeRequest(def.name, args),
+    signal,
+    channel,
+  });
+  return render(outcome, ctx.connection.label);
+}
+
+/** The reviewers' demo phone answers in-process, at once, with made-up data; nothing is stored. */
+function demoOutcome(tool: string, args: Record<string, unknown>, started: number): Outcome {
+  const now = Date.now();
+  const a = demoAnswer({
+    type: "request",
+    id: "demo",
+    connection: { id: "c_demo", label: "Demo", client_name: null },
+    tool,
+    args,
+    summary: "",
+    created_at: now,
+    deadline: now,
+    via: "live",
+  } as Parameters<typeof demoAnswer>[0]);
+  const timing = { ...relayOnly(started), channel: "live" as const, phone_ms: Date.now() - now };
+  return a.ok ? { status: "ok", result: a.result, timing } : { status: "error", code: a.error.code, message: a.error.message, timing };
+}
+
+function buildServer(ctx: ToolContext) {
   const server = new McpServer(
     { name: "vital-relay", title: BRAND, version: ctx.config.version, websiteUrl: ctx.config.publicUrl },
     { instructions: INSTRUCTIONS, capabilities: { tools: {} } },
@@ -66,46 +141,22 @@ function buildServer(ctx: { store: Store; hub: Hub; config: Config; connection: 
     server.registerTool(
       def.name,
       { title: def.title, description: def.description, inputSchema: def.inputSchema, annotations: def.annotations },
-      async (args: Record<string, unknown>, extra) => {
-        if (def.name === "relay_status") return relayStatus(ctx);
-        if (def.name === "get_pending_result") {
-          const r = await ctx.hub.collect(ctx.connection.id, String(args.request_id), 25_000, extra.signal);
-          if (r === "unknown") return text("Unknown or expired request_id. Ask the question again.", true);
-          return render(r, ctx.connection.label);
-        }
-        const bad = checkRange(def, args);
-        if (bad) return text(bad, true);
-        if (def.name === "define_metric") {
-          // syntax errors come back instantly, without bothering the phone
-          try {
-            parse(String(args.expression), "any");
-          } catch (e) {
-            if (e instanceof FormulaError) return text(`Formula error: ${e.message}`, true);
-            throw e;
-          }
-        }
-        const outcome = await ctx.hub.call({
-          device: ctx.device,
-          connection: ctx.connection,
-          tool: def.name,
-          args,
-          summary: describeRequest(def.name, args),
-          signal: extra.signal,
-        });
-        return render(outcome, ctx.connection.label);
-      },
+      (args: Record<string, unknown>, extra) => callTool(ctx, def, args, extra.signal),
     );
   }
   return server;
 }
 
-function relayStatus(ctx: { hub: Hub; device: Device; connection: Connection; config: Config }): CallToolResult {
-  const live = ctx.hub.isOnline(ctx.device.id);
-  const canNotify = !!ctx.device.apns_token && (ctx.config.devPushForAll || (ctx.device.pro_until ?? 0) > Date.now());
+export function relayStatus(ctx: { hub: Hub; device: Device; connection: Connection; config: Config }): CallToolResult {
+  // "live" only with a socket heard from in the last 15 s — an app suspended by iOS keeps a socket that answers nothing
+  const live = ctx.device.id === DEMO_DEVICE_ID || ctx.hub.isLive(ctx.device.id);
+  const canNotify = ctx.hub.canPush(ctx.device);
   const mode = live ? "live" : canNotify ? "notify" : "offline";
+  // the database has REST calls and answers; the hub has every pong since this process started
+  const seen = Math.max(ctx.device.last_seen_at, ctx.hub.lastSeen(ctx.device.id) ?? 0);
   const status = {
     mode,
-    phone_last_seen: new Date(ctx.device.last_seen_at).toISOString(),
+    phone_last_seen: new Date(seen).toISOString(),
     connection: ctx.connection.label,
     advice:
       mode === "live"
@@ -134,9 +185,11 @@ export function registerMcp(app: FastifyInstance, deps: { store: Store; hub: Hub
   const handle = async (req: FastifyRequest, reply: FastifyReply, secret: string | undefined) => {
     const connection = deps.store.authConnection(secret);
     if (!connection) {
+      // RFC 9728: tell OAuth clients where to start; an absent token is not an "invalid_token"
+      const meta = `resource_metadata="${deps.config.publicUrl}/.well-known/oauth-protected-resource"`;
       return reply
         .code(401)
-        .header("WWW-Authenticate", 'Bearer error="invalid_token"')
+        .header("WWW-Authenticate", secret ? `Bearer error="invalid_token", ${meta}` : `Bearer ${meta}`)
         .send({ jsonrpc: "2.0", error: { code: -32001, message: "Unknown or revoked connection. Create a new one in the app." }, id: null });
     }
     if (Array.isArray(req.body)) {
@@ -176,10 +229,7 @@ export function registerMcp(app: FastifyInstance, deps: { store: Store; hub: Hub
     }
   };
 
-  const bearer = (req: FastifyRequest) => {
-    const h = req.headers.authorization;
-    return h?.startsWith("Bearer ") ? h.slice(7).trim() : undefined;
-  };
+  const bearer = (req: FastifyRequest) => bearerOf(req.headers.authorization);
   const notAllowed = (_req: FastifyRequest, reply: FastifyReply) =>
     reply.code(405).header("Allow", "POST").send({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed (stateless server)." }, id: null });
 

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Help & support — Vital Relay</title>
+  <meta name="description" content="Help for Vital Relay: connecting Claude, ChatGPT and other MCP clients, and how to get support.">
+  <meta name="theme-color" content="#0b0a09">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav wrap">
+    <a class="brand" href="/" aria-label="Vital Relay home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>
+      <span class="brand-name">Vital Relay</span>
+    </a>
+  </header>
+  <main id="main" class="wrap doc">
+    <h1>Help &amp; support</h1>
+    <p class="updated">Questions, bugs, ideas: <a href="mailto:hello@vitalrelay.app">hello@vitalrelay.app</a></p>
+
+    <h2>Getting started</h2>
+    <ul>
+      <li>Open the app, read and accept the consent screen, and allow the Apple Health data you want to share
+      (or try demo data first — Settings → Demo mode).</li>
+      <li>Tab <strong>AIs</strong> → Add AI → pick your assistant → Create connection. Copy the private address.</li>
+      <li><strong>Claude:</strong> claude.ai → Settings → Connectors → Add custom connector → paste the address.</li>
+      <li><strong>ChatGPT:</strong> on chatgpt.com → Plugins → + → Add custom MCP server → paste the address, authentication: none
+      (paid ChatGPT plan).</li>
+      <li><strong>Sign in instead of pasting a private address</strong> (connector directories, assistants that ask for OAuth):
+      use <code>https://relay.vitalrelay.app/mcp</code>. Your assistant opens a Vital Relay page: paste the private address
+      from the app there, then allow the assistant on the next screen. The assistant gets its own access that ends when you
+      revoke that AI in the app.</li>
+      <li><strong>Cursor, Claude Code and other MCP clients:</strong> use the address as a Streamable HTTP MCP server; the app
+      shows the exact command for Claude Code.</li>
+      <li>Tab <strong>Relay</strong> → tap the circle to go live, then ask your AI, e.g. “How did I sleep this week compared to last week?”</li>
+    </ul>
+
+    <h2>Good to know</h2>
+    <ul>
+      <li>Keep the app on screen while you ask. After you switch away it keeps answering for about 30 seconds; then iOS
+      pauses it and requests wait up to 10 minutes for you to come back.</li>
+      <li>Every request is listed in the <strong>Ledger</strong> with a receipt number and exactly what was sent.</li>
+      <li>Want to approve each request? AIs → your AI → Approval → Ask me every time.</li>
+      <li>To stop an AI, revoke it in the AIs tab — its address stops working immediately.</li>
+      <li>To remove everything: Settings → Delete everything.</li>
+    </ul>
+
+    <h2>Privacy</h2>
+    <p>Health data is not stored on our servers. Read the <a href="/privacy/">privacy policy</a>.</p>
+
+  </main>
+  <footer class="foot wrap">
+    <span>© 2026 Vital Relay · Made in Lithuania, EU · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></span>
+    <span class="muted">This page sets no cookies and loads nothing from third parties.</span>
+  </footer>
+  <svg class="sprite" width="0" height="0" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 32 32">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="#161310" stroke="rgba(237,230,218,.14)"/>
+      <path d="M5 17h5l2-5 3 11 3-15 2.4 9H27" fill="none" stroke="#ff5c48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M21.5 6v20" stroke="rgba(237,230,218,.35)" stroke-width="1"/>
+    </symbol>
+  </svg>
+</body>
+</html>

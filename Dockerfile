@@ -5,6 +5,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
 COPY public ./public
+# the /debug page, served only when DEBUG_UI=1
+COPY debug ./debug
 # the only writable place: devices / connections / waitlist (never health data)
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

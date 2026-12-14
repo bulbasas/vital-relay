@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Relay debug</title>
+  <link rel="stylesheet" href="/debug/debug.css">
+  <script src="/debug/debug.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Vital Relay · debug</h1>
+  <form id="auth">
+    <input id="secret" type="password" autocomplete="off" spellcheck="false"
+           placeholder="MCP URL подключения (…/mcp/rly_…) или токен rly_…">
+    <button type="submit">Подключить</button>
+    <button type="button" id="forget">Забыть</button>
+  </form>
+  <p class="hint">Секрет подключения хранится только в этой вкладке (sessionStorage). Страница делает то же, что этот AI, плюс выбор канала доставки.</p>
+</header>
+
+<main id="app" hidden>
+  <section class="panel" id="status-panel">
+    <h2>Телефон сейчас <span id="updated" class="muted"></span></h2>
+    <div class="grid">
+      <div class="big"><span id="mode" class="badge">…</span><span id="mode-note" class="muted"></span></div>
+      <dl id="socket"></dl>
+      <dl id="push"></dl>
+    </div>
+    <p id="pong-verdict" class="verdict"></p>
+  </section>
+
+  <section class="panel" id="ask-panel">
+    <h2>Запрос как от AI</h2>
+    <div class="row">
+      <label>Инструмент <select id="tool"></select></label>
+      <span class="presets">
+        <button type="button" data-preset="health_overview">overview</button>
+        <button type="button" data-preset="get_sleep">sleep 7d</button>
+        <button type="button" data-preset="steps">steps 7d</button>
+        <button type="button" data-preset="relay_status">relay_status</button>
+      </span>
+    </div>
+    <label class="block">Аргументы (JSON) <textarea id="args" rows="3" spellcheck="false"></textarea></label>
+    <fieldset id="channel">
+      <legend>Канал доставки</legend>
+      <label><input type="radio" name="channel" value="auto" checked> auto <small>как решит relay</small></label>
+      <label><input type="radio" name="channel" value="live"> live <small>только сокет</small></label>
+      <label><input type="radio" name="channel" value="alert"> alert <small>уведомление</small></label>
+      <label><input type="radio" name="channel" value="silent"> silent <small>скрытый push</small></label>
+      <label><input type="radio" name="channel" value="both"> both <small>оба сразу</small></label>
+    </fieldset>
+    <div class="row">
+      <button id="send" class="primary" type="button">Отправить</button>
+      <span id="waiting" class="muted"></span>
+    </div>
+    <p class="hint">Push при открытом приложении проверяет только доставку: открытое приложение скрывает баннер, и запрос не повторяется в сокет, поэтому AI получит «pending». Для push сверните приложение и подождите &gt; 45 с (≈30 с iOS даёт после сворачивания + 15 с).</p>
+  </section>
+
+  <section class="panel" id="result-panel" hidden>
+    <h2>Ответ <span id="result-meta" class="muted"></span></h2>
+    <table id="timing"></table>
+    <pre id="result-text"></pre>
+  </section>
+
+  <section class="panel">
+    <h2>Ждут на relay</h2>
+    <table id="pending"><tbody></tbody></table>
+    <p id="pending-empty" class="muted">Нет запросов.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Журнал relay <span class="muted">(новые сверху, только метаданные, хранится час)</span></h2>
+    <table id="events"><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="scenarios">
+    <h2>Сценарии</h2>
+    <ol>
+      <li><b>Pong.</b> Приложение открыто, relay включён. «Последний pong» должен обновляться каждые ~10 с. Если обновляется только «ping телефона» (раз в ~20 с), iOS не отвечает на ping сервера.</li>
+      <li><b>Live.</b> auto → <code>channel: live</code>, ответ за доли секунды, <code>wait_approval_ms</code> = 0 или время на шторке.</li>
+      <li><b>Сворачивание.</b> Свернуть: ~30 с остаётся live (iOS даёт время), потом за 15–20 с переходит в notify/offline. Смахнуть приложение — сразу.</li>
+      <li><b>Alert.</b> Приложение свёрнуто: alert → баннер. Проверить Send (Face ID), Review, Deny, смахивание, игнор.</li>
+      <li><b>Silent, телефон разблокирован.</b> silent → приложение отвечает само без тапа (если у AI «отвечать без вопроса»). Повторить несколько раз: дошло ли и через сколько.</li>
+      <li><b>Silent, телефон заблокирован.</b> Ожидаем ответ LOCKED или тишину: Health зашифрован при блокировке.</li>
+      <li><b>Silent после смахивания приложения.</b> Ожидаем, что iOS не разбудит приложение.</li>
+      <li><b>Silent в режиме энергосбережения / без «Обновления контента».</b> Ожидаем тишину.</li>
+      <li><b>Both.</b> Если приложение ответило само, баннер должен исчезнуть.</li>
+      <li><b>TTL.</b> Тапнуть уведомление через &gt; 10 мин → в Ledger «expired», relay ответ не принимает.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

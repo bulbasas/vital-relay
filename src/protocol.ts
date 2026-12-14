@@ -4,6 +4,10 @@
 
 export const PROTOCOL_VERSION = 1;
 
+/** A request lives this long from `created_at`: its push expires, the relay forgets the request and its answer,
+ *  and the phone refuses to run it. The app mirrors it as RelayProtocol.requestTTL. */
+export const REQUEST_TTL_MS = 10 * 60_000;
+
 export type TextContent = { type: "text"; text: string };
 
 export type ToolResult = {
@@ -18,6 +22,8 @@ export type ResponseMeta = {
   types?: string[]; // HealthKit types read
   samples?: number;
   aggregated?: boolean;
+  phone_ms?: number; // time the phone spent reading and computing, approval excluded
+  approval_ms?: number; // time the request waited for the user's decision on the phone
 };
 
 export type ErrorCode =
@@ -51,6 +57,7 @@ export type ServerRequest = {
   tool: string;
   args: Record<string, unknown>;
   summary: string; // human readable, e.g. "Sleep · last 7 nights"
+  created_at: number; // epoch ms when the AI asked; the request expires REQUEST_TTL_MS later
   deadline: number; // epoch ms after which the AI no longer waits
   via: "live" | "push";
 };
@@ -71,7 +78,7 @@ export type PhoneHello = {
 
 export type PhoneAnswer =
   | { type: "response"; id: string; ok: true; result: ToolResult; meta?: ResponseMeta }
-  | { type: "response"; id: string; ok: false; error: { code: ErrorCode; message: string } };
+  | { type: "response"; id: string; ok: false; error: { code: ErrorCode; message: string }; meta?: ResponseMeta };
 
 export type FromPhone = PhoneHello | PhoneAnswer;
 
@@ -100,5 +107,5 @@ export function isPhoneAnswer(m: unknown): m is PhoneAnswer {
     return textOnly && depthWithin(r.structuredContent ?? null, 32) && depthWithin(o.meta ?? null, 4);
   }
   const e = o.error as Record<string, unknown> | undefined;
-  return !!e && typeof e.code === "string" && typeof e.message === "string";
+  return !!e && typeof e.code === "string" && typeof e.message === "string" && depthWithin(o.meta ?? null, 4);
 }

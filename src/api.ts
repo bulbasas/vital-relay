@@ -1,7 +1,7 @@
 // Phone-facing REST + WebSocket API and the public waitlist endpoint.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "./config.ts";
-import type { Device, Store } from "./db.ts";
+import { PUSH_MODES, type Device, type Store } from "./db.ts";
 import type { Hub } from "./hub.ts";
 import { PROTOCOL_VERSION, isPhoneAnswer } from "./protocol.ts";
 
@@ -14,13 +14,22 @@ export class Limiter {
     this.limit = limit;
     this.windowMs = windowMs;
   }
+  static MAX_KEYS = 50_000;
   take(key: string): boolean {
     const now = Date.now();
     const h = this.hits.get(key);
     if (!h || now > h.reset) {
-      if (this.hits.size > 50_000) {
-        // evict expired windows only — clearing everything would reset every limit
+      if (this.hits.size >= Limiter.MAX_KEYS) {
+        // expired windows first; if it is still full of live ones, the oldest tenth goes (Map keeps insertion order),
+        // so neither memory nor the cost of this sweep grows with the number of distinct keys
         for (const [k, v] of this.hits) if (now > v.reset) this.hits.delete(k);
+        if (this.hits.size >= Limiter.MAX_KEYS * 0.9) {
+          let n = Math.ceil(Limiter.MAX_KEYS / 10);
+          for (const k of this.hits.keys()) {
+            this.hits.delete(k);
+            if (--n <= 0) break;
+          }
+        }
       }
       this.hits.set(key, { n: 1, reset: now + this.windowMs });
       return true;
@@ -29,6 +38,12 @@ export class Limiter {
     return h.n <= this.limit;
   }
 }
+
+/** The credentials of an "Authorization: Bearer …" header; the scheme name is case-insensitive (RFC 9110 §11.1). */
+export const bearerOf = (h: string | undefined): string | undefined => /^bearer +(\S+)\s*$/i.exec(h ?? "")?.[1];
+
+/** Connections a phone may have at once, however they were made. */
+export const MAX_CONNECTIONS = 12;
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 
@@ -39,8 +54,7 @@ export function registerApi(app: FastifyInstance, deps: { store: Store; hub: Hub
   const deviceCalls = new Limiter(240, 60_000);
 
   const deviceOf = (req: FastifyRequest): Device | undefined => {
-    const h = req.headers.authorization;
-    return h?.startsWith("Bearer ") ? store.authDevice(h.slice(7).trim()) : undefined;
+    return store.authDevice(bearerOf(req.headers.authorization));
   };
   const auth = (req: FastifyRequest, reply: FastifyReply): Device | undefined => {
     const d = deviceOf(req);
@@ -71,8 +85,9 @@ export function registerApi(app: FastifyInstance, deps: { store: Store; hub: Hub
     return {
       device_id: d.id,
       created_at: d.created_at,
-      online: hub.isOnline(d.id),
+      online: hub.isLive(d.id),
       push: !!d.apns_token,
+      push_mode: d.push_mode,
       pro_until: d.pro_until,
       connections: store.listConnections(d.id),
     };
@@ -86,12 +101,13 @@ export function registerApi(app: FastifyInstance, deps: { store: Store; hub: Hub
     return reply.code(204).send();
   });
 
-  app.put<{ Body: { token?: string | null; env?: string } }>("/v1/push-token", async (req, reply) => {
+  app.put<{ Body: { token?: string | null; env?: string; mode?: string } }>("/v1/push-token", async (req, reply) => {
     const d = auth(req, reply);
     if (!d) return;
     const t = req.body?.token ?? null;
     if (t !== null && !/^[0-9a-fA-F]{64,200}$/.test(t)) return reply.code(400).send({ error: "bad token" });
-    store.setPushToken(d.id, t, req.body?.env === "production" ? "production" : "sandbox");
+    const mode = PUSH_MODES.find((m) => m === req.body?.mode) ?? "alert";
+    store.setPushToken(d.id, t, req.body?.env === "production" ? "production" : "sandbox", mode);
     return { ok: true };
   });
 
@@ -99,7 +115,7 @@ export function registerApi(app: FastifyInstance, deps: { store: Store; hub: Hub
   app.post<{ Body: { label?: string } }>("/v1/connections", async (req, reply) => {
     const d = auth(req, reply);
     if (!d) return;
-    if (store.listConnections(d.id).length >= 12) return reply.code(409).send({ error: "too many connections — revoke one first" });
+    if (store.listConnections(d.id).length >= MAX_CONNECTIONS) return reply.code(409).send({ error: "too many connections — revoke one first" });
     const label = String(req.body?.label ?? "AI").trim().slice(0, 40) || "AI";
     const { connection, secret } = store.createConnection(d.id, label);
     return reply.code(201).send({ ...connection, mcp_url: mcpUrl(secret), bearer_token: secret, mcp_base: `${config.publicUrl}/mcp` });
@@ -117,13 +133,21 @@ export function registerApi(app: FastifyInstance, deps: { store: Store; hub: Hub
     return store.revokeConnection(d.id, req.params.id) ? reply.code(204).send() : reply.code(404).send({ error: "not found" });
   });
 
+  // ── requests waiting for this phone (app opened, notification tapped) ─────
+  // Only unanswered ones younger than REQUEST_TTL_MS; the phone answers them with POST /v1/answers.
+  app.get("/v1/pending", async (req, reply) => {
+    const d = auth(req, reply);
+    if (!d) return;
+    return { requests: hub.pendingRequests(d.id) };
+  });
+
   // ── answers sent over HTTPS (from a notification action, no WebSocket) ────
   app.post("/v1/answers", { bodyLimit: config.maxResultBytes * 2 }, async (req, reply) => {
     const d = auth(req, reply);
     if (!d) return;
     if (!isPhoneAnswer(req.body)) return reply.code(400).send({ error: "bad answer" });
     const bytes = Number(req.headers["content-length"]) || config.maxResultBytes * 2;
-    return hub.answer(d.id, req.body, bytes) ? { accepted: true } : reply.code(410).send({ accepted: false, error: "request expired or unknown" });
+    return hub.answer(d.id, req.body, bytes, "https") ? { accepted: true } : reply.code(410).send({ accepted: false, error: "request expired or unknown" });
   });
 
   // ── live socket ──────────────────────────────────────────────────────────

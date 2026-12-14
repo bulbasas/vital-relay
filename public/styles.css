@@ -274,3 +274,13 @@ p { margin: 0 0 14px; }
   .field .btn { width: 100%; }
 }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* legal & help pages */
+.doc { max-width: 720px; padding-block: clamp(48px, 9vh, 96px); }
+.doc h1 { font-size: clamp(34px, 5vw, 48px); letter-spacing: -0.03em; line-height: 1.05; }
+.doc .updated { color: var(--muted); font-family: var(--mono); font-size: 13px; margin-top: 14px; }
+.doc h2 { font-size: 21px; letter-spacing: -0.015em; margin-top: 44px; }
+.doc p, .doc li { color: var(--muted); margin-top: 12px; line-height: 1.6; }
+.doc ul { padding-left: 20px; }
+.doc strong { color: var(--text); font-weight: 500; }
+.doc a { color: var(--text); text-underline-offset: 3px; }

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy policy — Vital Relay</title>
+  <meta name="description" content="How Vital Relay handles your data: health data passes through in memory only, nothing is stored on our servers.">
+  <meta name="theme-color" content="#0b0a09">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav wrap">
+    <a class="brand" href="/" aria-label="Vital Relay home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>
+      <span class="brand-name">Vital Relay</span>
+    </a>
+  </header>
+  <main id="main" class="wrap doc">
+    <h1>Privacy policy</h1>
+    <p class="updated">Effective 23 October 2026 · updated 14 December 2026 (sign-in for AI assistants)</p>
+
+    <p>Vital Relay is an iPhone app and a relay server that let the AI assistants <strong>you</strong> connect
+    (for example Claude by Anthropic or ChatGPT by OpenAI) ask about the Apple Health data <strong>you</strong> allow.
+    The short version: your health data is read on your iPhone, passes through our relay in memory only, goes to the AI
+    you connected, and is not stored on our servers. There are no accounts, no ads, no analytics and no tracking.</p>
+
+    <h2>Who is responsible</h2>
+    <p>Rinat Tarzumanov (individual activity, Lithuania) is the controller for the data processed by the relay.
+    Contact: <a href="mailto:hello@vitalrelay.app">hello@vitalrelay.app</a>.</p>
+
+    <h2>Health data</h2>
+    <ul>
+      <li>The app reads Apple Health only for the data types you allow in iOS, and only to answer a request from an AI
+      you connected, or to show your own dashboard and custom metrics on the phone.</li>
+      <li>When an AI asks, the answer is computed on your iPhone and sent through our relay to that AI. The relay
+      holds it in memory only for as long as it takes to deliver it (or, if the app is in the background, until you
+      open it, for at most 10 minutes) and never writes it to disk or to logs.</li>
+      <li>Once the AI provider receives the answer, its own privacy policy and terms apply to it
+      (Anthropic for Claude, OpenAI for ChatGPT, and so on). You choose which AI you connect.</li>
+      <li>You choose, per AI, which categories it may read, whether raw samples are allowed and whether every request
+      needs your approval. You can revoke an AI at any time; its address stops working immediately.</li>
+      <li>Health data is never used for advertising or marketing, never sold, never shared with data brokers and never
+      stored in iCloud.</li>
+    </ul>
+
+    <h2>What stays on your iPhone</h2>
+    <p>The ledger of requests (including a copy of exactly what was sent), your per-AI permissions and your custom
+    metrics are stored only on your iPhone and excluded from iCloud and device backups.</p>
+
+    <h2>What the relay stores</h2>
+    <ul>
+      <li>A random device identifier and hashes of its secrets — no name, email, phone number or Apple ID.</li>
+      <li>For each AI connection: the label you chose, the name, version and user agent the AI client reports about itself,
+      and when it was created, last used or revoked; the connection secret is stored only as a hash.</li>
+      <li>If an AI assistant connects by signing in (OAuth): the name and return addresses it registered, and hashes of
+      the access and refresh tokens it holds for your connection, with their expiry. They are deleted when you revoke
+      the AI in the app, when they expire, or after 90 days without use.</li>
+      <li>Server logs: IP address, time, request path (with secrets removed) and status, used to run and protect the
+      service. They are rotated by size (at most 30 MB in total) and are typically overwritten within days.</li>
+      <li>If you joined the waitlist on our website: your email address, only to tell you about the launch.</li>
+    </ul>
+    <p>The relay runs on a server in the European Union operated by our hosting provider on our behalf.</p>
+
+    <h2>Legal bases (GDPR)</h2>
+    <p>We process health data on the basis of your explicit consent (Art. 9(2)(a) GDPR), which you give in the app before
+    connecting any AI and can withdraw at any time by revoking connections or using “Delete everything”. Technical data
+    needed to run the relay is processed to provide the service you asked for (Art. 6(1)(b)) and to keep it secure
+    (Art. 6(1)(f)).</p>
+
+    <h2>Your rights and deletion</h2>
+    <p>Settings → <strong>Delete everything</strong> removes your device and all its connections from the relay and erases the
+    ledger and custom metrics on your iPhone. If you simply delete the app, its connections on the relay are revoked
+    the next time the app is installed; to revoke them at once, use Delete everything first. You also have the right to access, rectify, erase, restrict and port your data and to object; write to
+    <a href="mailto:hello@vitalrelay.app">hello@vitalrelay.app</a>. You can complain to the Lithuanian data protection
+    authority (Valstybinė duomenų apsaugos inspekcija, vdai.lrv.lt) or the authority where you live.</p>
+
+    <h2>Children</h2>
+    <p>Vital Relay is not directed at children under 16.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, we update this page and its date; material changes are announced in the app.</p>
+
+  </main>
+  <footer class="foot wrap">
+    <span>© 2026 Vital Relay · Made in Lithuania, EU · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/support/">Support</a></span>
+    <span class="muted">This page sets no cookies and loads nothing from third parties.</span>
+  </footer>
+  <svg class="sprite" width="0" height="0" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 32 32">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="#161310" stroke="rgba(237,230,218,.14)"/>
+      <path d="M5 17h5l2-5 3 11 3-15 2.4 9H27" fill="none" stroke="#ff5c48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M21.5 6v20" stroke="rgba(237,230,218,.35)" stroke-width="1"/>
+    </symbol>
+  </svg>
+</body>
+</html>
