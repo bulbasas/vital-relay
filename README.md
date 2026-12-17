@@ -37,9 +37,9 @@ plain text). That is exactly why the code is public.
 5. 10 minutes after the AI's call the request is gone: the relay forgets it and its answer, refuses a late answer,
    and the app refuses to run it even if its notification is tapped later.
 
-Every tool result also carries `timing` (in `structuredContent` and as a last text item):
-`{ "channel": "live|push|none", "relay_ms", "phone_ms", "wait_approval_ms", "total_ms" }`, plus `held_ms` when the
-answer waited on the relay for `get_pending_result`.
+The relay measures each call: `{ "channel": "live|push|none", "relay_ms", "phone_ms", "wait_approval_ms", "total_ms" }`,
+plus `held_ms` when the answer waited on the relay for `get_pending_result`. Only the debug page (`DEBUG_UI=1`) shows it;
+AI clients get the phone's answer alone.
 
 ## MCP tools
 `health_overview` · `get_metric_series` · `list_workouts` · `get_workout` · `get_sleep` · `list_available_metrics` ·

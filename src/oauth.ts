@@ -102,8 +102,11 @@ export function registerOAuth(app: FastifyInstance, deps: { store: Store; config
   const recentRefresh = new Map<string, { pair: Grant; clientId: string; expires: number }>();
   const lastRefreshOf = new Map<string, string>(); // grant → its entry in recentRefresh
 
-  const registerLimit = new Limiter(20, 60 * 60_000);
-  const tokenLimit = new Limiter(60, 60_000);
+  // ChatGPT and Claude register and fetch tokens from their own servers: one IP there stands for many users,
+  // so these two are generous per IP; the global cap keeps the client table bounded (idle clients are dropped)
+  const registerLimit = new Limiter(300, 60 * 60_000);
+  const registerAll = new Limiter(3000, 60 * 60_000);
+  const tokenLimit = new Limiter(600, 60_000);
   const signInLimit = new Limiter(20, 15 * 60_000);
   const pairLimit = new Limiter(10, 60_000);
   const authorizeLimit = new Limiter(30, 10 * 60_000);
@@ -185,7 +188,7 @@ export function registerOAuth(app: FastifyInstance, deps: { store: Store; config
   // ── dynamic client registration (RFC 7591) ───────────────────────────
   app.post("/oauth/register", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
-    if (!registerLimit.take(req.ip)) return reply.code(429).send({ error: "invalid_client_metadata", error_description: "Too many registrations." });
+    if (!registerLimit.take(req.ip) || !registerAll.take("all")) return reply.code(429).send({ error: "invalid_client_metadata", error_description: "Too many registrations." });
     const b = (req.body ?? {}) as Record<string, unknown>;
     const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.map(String) : [];
     if (!uris.length || uris.length > 10) {

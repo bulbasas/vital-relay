@@ -9,7 +9,7 @@ import type { Config } from "./config.ts";
 import type { Connection, Device, Store } from "./db.ts";
 import { bearerOf } from "./api.ts";
 import { CHANNELS, LIVE_WITHIN_MS, PING_EVERY_MS, type Hub } from "./hub.ts";
-import { callTool, relayStatus } from "./mcp.ts";
+import { callTool, relayStatus, withTiming } from "./mcp.ts";
 import { REQUEST_TTL_MS } from "./protocol.ts";
 import { TOOLS } from "./tools.ts";
 import { Limiter } from "./api.ts";
@@ -90,7 +90,8 @@ export function registerDebug(app: FastifyInstance, deps: { store: Store; hub: H
     const abort = new AbortController();
     reply.raw.on("close", () => abort.abort()); // the page went away: stop waiting for the phone
     const started = Date.now();
-    const result = await callTool({ store, hub, config, ...a }, def, parsed.data as Record<string, unknown>, abort.signal, channel);
-    return { tool: def.name, channel, elapsed_ms: Date.now() - started, result };
+    const { result, timing } = await callTool({ store, hub, config, ...a }, def, parsed.data as Record<string, unknown>, abort.signal, channel);
+    // the page shows the timing table; AI clients never get it
+    return { tool: def.name, channel, elapsed_ms: Date.now() - started, result: withTiming(result, timing) };
   });
 }

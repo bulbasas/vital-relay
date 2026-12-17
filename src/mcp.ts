@@ -14,18 +14,18 @@ import { answer as demoAnswer } from "./demo-phone.ts";
 
 export const BRAND = process.env.BRAND_NAME ?? "Vital Relay";
 
-const INSTRUCTIONS = `${BRAND} reads the user's health data live from their phone (Apple Health on iPhone, Health Connect on Android). Nothing is stored on the relay.
+const INSTRUCTIONS = `${BRAND} reads the user's health data live from their iPhone (Apple Health). Nothing is stored on the relay.
 - Start with health_overview: it also tells you today's date and the user's time zone.
 - Prefer daily aggregates; ask for raw samples only for short ranges.
-- Metric availability depends on the phone; 'hrv' is the phone's native HRV (iPhone SDNN, Android RMSSD) — use it in custom metrics.
+- Metric availability depends on the phone and watch; 'hrv' is the phone's own heart-rate variability (Apple Health: SDNN) — use it in custom metrics.
 - If a request is pending approval on the phone, tell the user to check their phone, then call get_pending_result.
 - Every answer carries a receipt id (e.g. #a4f2) that the user can find in the app's ledger — mention it when you cite numbers.
 - This is wellness data, not a medical device. Encourage professional advice for medical concerns.`;
 
 const text = (t: string, isError = false): CallToolResult => ({ content: [{ type: "text", text: t }], isError });
 
-/** Every answer says where its time went. A separate content item: the phone's own text goes out byte for byte. */
-function withTiming(r: CallToolResult, timing: Timing): CallToolResult {
+/** The debug page shows where the time of an answer went. A separate content item: the phone's own text stays byte for byte. */
+export function withTiming(r: CallToolResult, timing: Timing): CallToolResult {
   return {
     ...r,
     content: [...r.content, { type: "text", text: JSON.stringify({ timing }) }],
@@ -33,8 +33,11 @@ function withTiming(r: CallToolResult, timing: Timing): CallToolResult {
   };
 }
 
-function render(outcome: Outcome, label: string): CallToolResult {
-  return withTiming(body(outcome, label), outcome.timing);
+/** A tool's answer and, apart from it, its timing: AI clients get only the answer (catalog rules: no service data). */
+export type Timed = { result: CallToolResult; timing: Timing };
+
+function render(outcome: Outcome, label: string): Timed {
+  return { result: body(outcome, label), timing: outcome.timing };
 }
 
 function body(outcome: Outcome, label: string): CallToolResult {
@@ -44,7 +47,7 @@ function body(outcome: Outcome, label: string): CallToolResult {
     case "error": {
       const hints: Record<string, string> = {
         DENIED: "The user declined, or their permissions for this AI block this data. Do not retry; ask whether they want to allow it in the app.",
-        NOT_AUTHORIZED: "The phone's health store has not shared this data type with the app (iPhone: Settings → Health → Data Access; Android: Health Connect → App permissions).",
+        NOT_AUTHORIZED: `The phone's health store has not shared this data type with the app (on iPhone: Settings → Health → Data Access & Devices → ${BRAND}).`,
         LOCKED: "The phone is locked, so its health data is encrypted. Ask the user to unlock the phone and try again.",
         UNSUPPORTED: "The app on the phone does not support this tool yet. Ask the user to update the app.",
         INVALID_ARGS: "The phone rejected the arguments.",
@@ -80,9 +83,9 @@ export async function callTool(
   args: Record<string, unknown>,
   signal?: AbortSignal,
   channel?: Channel,
-): Promise<CallToolResult> {
+): Promise<Timed> {
   const started = Date.now();
-  const local = (r: CallToolResult) => withTiming(r, relayOnly(started));
+  const local = (result: CallToolResult): Timed => ({ result, timing: relayOnly(started) });
   if (def.name === "relay_status") return local(relayStatus(ctx));
   if (def.name === "get_pending_result") {
     const r = await ctx.hub.collect(ctx.connection.id, String(args.request_id), 25_000, signal);
@@ -141,7 +144,7 @@ function buildServer(ctx: ToolContext) {
     server.registerTool(
       def.name,
       { title: def.title, description: def.description, inputSchema: def.inputSchema, annotations: def.annotations },
-      (args: Record<string, unknown>, extra) => callTool(ctx, def, args, extra.signal),
+      async (args: Record<string, unknown>, extra) => (await callTool(ctx, def, args, extra.signal)).result,
     );
   }
   return server;

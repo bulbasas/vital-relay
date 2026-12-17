@@ -30,7 +30,7 @@ export const config = {
     /** The domain check of the ChatGPT plugin portal, served at /.well-known/openai-apps-challenge. */
     openaiChallenge: (env.OPENAI_APPS_CHALLENGE ?? "").trim(),
   },
-  version: "0.2.0",
+  version: "0.2.1",
 };
 
 export type Config = typeof config;

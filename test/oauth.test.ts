@@ -343,6 +343,39 @@ test("the demo account signs in with a password and the demo phone answers at on
   assert.ok(res.structuredContent.receipt, "a demo answer carries a receipt like a phone's");
   const status = await mcp(t.access_token, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "relay_status", arguments: {} } });
   assert.equal(status.json().result.structuredContent.mode, "live");
+  // catalog rules: AI clients get the answer alone, no service data
+  for (const r of [res, status.json().result]) {
+    assert.equal(r.structuredContent.timing, undefined);
+    assert.ok(!r.content.some((c: { text?: string }) => c.text?.includes('"timing"')), "no timing text item");
+  }
+});
+
+test("what the AI reads about the server names neither Android nor Health Connect", async () => {
+  const client = await registerClient();
+  const { verifier, challenge } = pkce();
+  const code = await authorize(client.client_id, challenge, { action: "demo", email: "review@vitalrelay.app", password: "demo-pass-123" });
+  const t = (await exchange(client.client_id, code, verifier)).json();
+  const init = await mcp(t.access_token, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+  });
+  const server = init.json().result;
+  assert.equal(server.serverInfo.icons, undefined, "claude.ai refuses servers with icons in serverInfo");
+  const list = await mcp(t.access_token, { jsonrpc: "2.0", id: 2, method: "tools/list" });
+  const tools = list.json().result.tools as { description: string; inputSchema: unknown }[];
+  assert.ok(tools.length >= 12);
+  for (const text of [server.instructions, ...tools.map((x) => `${x.description} ${JSON.stringify(x.inputSchema)}`)]) {
+    assert.doesNotMatch(text, /android|health connect/i);
+  }
+});
+
+test("ChatGPT's redirect URIs register: the stable one and the per-callback fallback", async () => {
+  for (const uri of ["https://chatgpt.com/connector_platform_oauth_redirect", "https://chatgpt.com/connector/oauth/abc123"]) {
+    const r = await app.inject({ method: "POST", url: "/oauth/register", payload: { client_name: "ChatGPT", redirect_uris: [uri], token_endpoint_auth_method: "client_secret_post" } });
+    assert.equal(r.statusCode, 201, r.body);
+  }
 });
 
 test("a pairing code confirmed by the app creates a connection named after the AI", async () => {

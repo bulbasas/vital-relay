@@ -23,9 +23,7 @@ const show = async (name: string, args: Record<string, unknown> = {}) => {
   const r = await client.callTool({ name, arguments: args });
   const text = (r.content as { type: string; text: string }[]).map((c) => c.text).join("\n");
   answers.push({ tool: name, args, isError: !!r.isError, text });
-  const timing = (r.structuredContent as { timing?: unknown } | undefined)?.timing;
   console.log(`\n▶ ${name}(${JSON.stringify(args)}) ${r.isError ? "ERROR " : ""}${Date.now() - t0} ms\n  ${text.length > 400 ? text.slice(0, 400) + ` … (${text.length} chars)` : text}`);
-  console.log(`  timing ${JSON.stringify(timing)}`);
   return r;
 };
 
