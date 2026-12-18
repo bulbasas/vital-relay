@@ -20,7 +20,7 @@
   <script src="/heartline.js" defer></script>
   <script src="/page.js" defer></script>
 </head>
-<body>
+<body data-appstore="soon">
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="nav wrap">
@@ -32,7 +32,8 @@
       <a href="#how">How it works</a>
       <a href="#glass">Transparency</a>
       <a href="#trust">Privacy</a>
-      <a class="btn btn-small" href="#waitlist">Join the beta</a>
+      <a class="btn btn-small appstore-live" href="https://apps.apple.com/app/id6826249793">Get the app</a>
+      <a class="btn btn-small appstore-soon" href="#get">Get the app</a>
     </nav>
   </header>
 
@@ -74,7 +75,8 @@
       </dl>
 
       <div class="wrap hero-cta">
-        <a class="btn" href="#waitlist">Join the beta</a>
+        <a class="btn appstore-live" href="https://apps.apple.com/app/id6826249793">Download on the App Store</a>
+        <a class="btn appstore-soon" href="#get">Coming to the App Store</a>
         <a class="btn btn-ghost" href="#how">How it works</a>
       </div>
     </section>
@@ -125,16 +127,16 @@
       <div>
         <p class="eyebrow">03 — Phone in your pocket?</p>
         <h2 id="approve-title">Approve the answer, not just the question.</h2>
-        <p>When the app is closed, your AI’s request arrives as a notification. It already shows what would be sent — “7 h 12 min average, 7 nights” — and nothing leaves until you confirm with Face ID.</p>
-        <p class="muted">Time-boxed grants (“for an hour”, “today”) and quiet hours keep it calm.</p>
+        <p>When the app is closed, your AI’s request arrives as a notification. It shows which AI asks for what — never your data — and nothing leaves until you send it with Face ID.</p>
+        <p class="muted">Time-boxed grants (“for an hour”, “today”) keep it calm.</p>
       </div>
-      <div class="notif reveal" role="img" aria-label="Example notification: Claude asks for sleep, last 7 nights. Will send: average 7 hours 12 minutes over 7 nights. Buttons: Send with Face ID, Deny.">
+      <div class="notif reveal" role="img" aria-label="Example notification: Claude asks for your data. Sleep, last 7 nights — review and send? Buttons: Send with Face ID, Deny.">
         <div class="notif-head">
           <svg class="notif-icon" viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>
           <span>VITAL RELAY</span><span class="notif-time">now</span>
         </div>
-        <p class="notif-title">Claude asks for: Sleep, last 7 nights</p>
-        <p class="notif-body">Will send <b>avg 7 h 12 min · 7 nights · stage totals</b></p>
+        <p class="notif-title">Claude asks for your data</p>
+        <p class="notif-body"><b>Sleep, last 7 nights</b> — review and send?</p>
         <div class="notif-actions">
           <span class="na na-yes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9v1.5M15 9v1.5M12 9v4.5h-1M9.5 16a4 4 0 0 0 5 0"/></svg>Send</span>
           <span class="na">Deny</span>
@@ -164,16 +166,16 @@
       <h2 id="trust-title">Boring on purpose.</h2>
       <ul class="trust">
         <li class="reveal"><h3>No account</h3><p>No email, no name, no password. Your phone creates its own identity.</p></li>
-        <li class="reveal"><h3>RAM only</h3><p>Health data passes through memory. Server logs hold timestamps and sizes, never content.</p></li>
-        <li class="reveal"><h3>Open-source relay</h3><p>At launch the server code goes public: read exactly what it does — or run your own and point the app at it.</p></li>
+        <li class="reveal"><h3>RAM only</h3><p>Health data passes through memory. Server logs hold technical request data, never health data.</p></li>
+        <li class="reveal"><h3>Open-source relay</h3><p>The server code is public (AGPL-3.0): <a href="https://github.com/bulbasas/vital-relay">read exactly what it does</a> — or run your own and point the app at it.</p></li>
         <li class="reveal"><h3>Per-AI permissions</h3><p>Each connected AI gets its own scopes and its own revoke button.</p></li>
         <li class="reveal"><h3>Summaries first</h3><p>Aggregates by default. Raw samples only when you say so.</p></li>
         <li class="reveal"><h3>Made in the EU</h3><p>Built in Lithuania, designed for GDPR from day one.</p></li>
       </ul>
     </section>
 
-    <!-- ───────────── Tap your pulse + waitlist ───────────── -->
-    <section id="waitlist" class="section wrap cta" aria-labelledby="cta-title">
+    <!-- ───────────── Tap your pulse + get the app ───────────── -->
+    <section id="get" class="section wrap cta" aria-labelledby="cta-title">
       <div class="tap" data-tap>
         <p class="eyebrow">Try it — nothing leaves this page</p>
         <h2 id="cta-title">Two fingers on your wrist. Tap along.</h2>
@@ -185,17 +187,16 @@
         <p class="tap-reply" data-tap-reply aria-live="polite"></p>
       </div>
 
-      <form class="waitlist" data-waitlist novalidate>
-        <h3>Join the TestFlight beta</h3>
-        <p class="muted">We store exactly one thing: your email. One message when the beta opens, then it’s deleted.</p>
+      <div class="waitlist getapp">
+        <h3>Get Vital Relay</h3>
+        <p class="muted appstore-soon">Vital Relay 1.0 for iPhone is on its way to the App Store. This button opens it as soon as it is out.</p>
+        <p class="muted appstore-live">Vital Relay for iPhone is on the App Store.</p>
         <div class="field">
-          <label class="sr" for="wl-email">Email</label>
-          <input id="wl-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
-          <button class="btn" type="submit">Notify me</button>
+          <a class="btn appstore-live" href="https://apps.apple.com/app/id6826249793">Download on the App Store</a>
+          <span class="btn btn-soon appstore-soon" aria-disabled="true">Coming soon to the App Store</span>
         </div>
-        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <p class="form-msg" data-wl-msg role="status"></p>
-      </form>
+        <p class="muted">Then add it to Claude or ChatGPT — <a href="/support/">how to connect</a>.</p>
+      </div>
     </section>
 
     <!-- ───────────── FAQ ───────────── -->
@@ -204,10 +205,10 @@
       <h2 id="faq-title">Questions worth asking.</h2>
       <details><summary>Do you store my health data?</summary><p>No. Answers travel from your phone, through the relay’s memory, to your AI. Nothing is written to disk and nothing is kept after delivery. What your AI provider does with the answer is governed by its own policy — the app tells you which AI received what.</p></details>
       <details><summary>Which AI apps work?</summary><p>Anything that speaks MCP over HTTPS: Claude (web, desktop, mobile), ChatGPT connectors, Cursor, Claude Code and other agents.</p></details>
-      <details><summary>Does the app have to stay open?</summary><p>In the free live mode, yes — the app answers while it is on screen. With Pro, requests arrive as notifications and you approve them with Face ID while the app is closed.</p></details>
+      <details><summary>Does the app have to stay open?</summary><p>No. While the app is on screen it answers at once. With “Requests while the app is closed” turned on, a request that comes in while the app is closed arrives as a notification: send it with Face ID, review it in the app, or deny it. Otherwise it waits until you open the app, for up to 10 minutes.</p></details>
       <details><summary>What can the AI see?</summary><p>Only the categories you allow for that specific AI. Summaries by default, raw samples only with your permission. Every request is in the ledger.</p></details>
       <details><summary>Is this a medical device?</summary><p>No. It is a wellness and data-access tool. It does not diagnose or treat anything.</p></details>
-      <details><summary>Can I run my own relay?</summary><p>Yes — the relay will be open source at launch, and the app lets you point it at your own server.</p></details>
+      <details><summary>Can I run my own relay?</summary><p>Yes — the relay is <a href="https://github.com/bulbasas/vital-relay">open source</a> (AGPL-3.0), and the app lets you point it at your own server in Settings → Relay server.</p></details>
     </section>
   </main>
 

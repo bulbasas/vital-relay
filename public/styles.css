@@ -284,3 +284,7 @@ p { margin: 0 0 14px; }
 .doc ul { padding-left: 20px; }
 .doc strong { color: var(--text); font-weight: 500; }
 .doc a { color: var(--text); text-underline-offset: 3px; }
+
+/* App Store button: body[data-appstore] stays "soon" until the release day, then "live" */
+body[data-appstore="soon"] .appstore-live, body[data-appstore="live"] .appstore-soon { display: none !important; }
+.btn-soon, .btn-soon:hover { background: transparent; color: var(--muted); border-color: var(--line-2); cursor: default; transform: none; }
