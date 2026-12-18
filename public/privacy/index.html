@@ -21,7 +21,7 @@
   </header>
   <main id="main" class="wrap doc">
     <h1>Privacy policy</h1>
-    <p class="updated">Effective 23 October 2026 · updated 14 December 2026 (sign-in for AI assistants)</p>
+    <p class="updated">Effective 23 October 2026 · updated 18 December 2026 (how long data is kept; what is processed besides the core function)</p>
 
     <p>Vital Relay is an iPhone app and a relay server that let the AI assistants <strong>you</strong> connect
     (for example Claude by Anthropic or ChatGPT by OpenAI) ask about the Apple Health data <strong>you</strong> allow.
@@ -51,19 +51,56 @@
     <p>The ledger of requests (including a copy of exactly what was sent), your per-AI permissions and your custom
     metrics are stored only on your iPhone and excluded from iCloud and device backups.</p>
 
-    <h2>What the relay stores</h2>
+    <h2>What we keep and for how long</h2>
     <ul>
-      <li>A random device identifier and hashes of its secrets — no name, email, phone number or Apple ID.</li>
-      <li>For each AI connection: the label you chose, the name, version and user agent the AI client reports about itself,
-      and when it was created, last used or revoked; the connection secret is stored only as a hash.</li>
-      <li>If an AI assistant connects by signing in (OAuth): the name and return addresses it registered, and hashes of
-      the access and refresh tokens it holds for your connection, with their expiry. They are deleted when you revoke
-      the AI in the app, when they expire, or after 90 days without use.</li>
-      <li>Server logs: IP address, time, request path (with secrets removed) and status, used to run and protect the
-      service. They are rotated by size (at most 30 MB in total) and are typically overwritten within days.</li>
-      <li>If you joined the waitlist on our website: your email address, only to tell you about the launch.</li>
+      <li><strong>Health data — not stored.</strong> An answer from your iPhone is held in memory only until it is delivered
+      to the AI, and a request from the AI (which data, for which dates) only until your iPhone answers it. Either is dropped
+      after at most 10 minutes and is never written to disk, to logs or to backups.</li>
+      <li><strong>Device record:</strong> a random device identifier, hashes of its secrets, and the push token Apple gives
+      the app with your notification setting — no name, email, phone number or Apple ID. Kept while you use the app; deleted
+      at once by Settings → Delete everything, and when the app is installed again after being deleted. It has no automatic
+      expiry: if you delete the app for good without using Delete everything, write to us and we delete it.</li>
+      <li><strong>AI connections:</strong> the label you chose, the name, version and user agent the AI client reports about
+      itself, and when the connection was created and last used; its secret is stored only as a hash. Kept until you remove
+      that AI in the app (the record is deleted, not archived) or use Delete everything.</li>
+      <li><strong>Sign-in of AI assistants (OAuth):</strong> the name and return addresses an assistant registered, and hashes
+      of the tokens it holds for your connection. Access tokens expire after 1 hour and refresh tokens after 90 days; tokens
+      are deleted when you remove the AI or when they expire, and an assistant's registration after 90 days without use.
+      A sign-in in progress is held in memory for at most 15 minutes, its one-time code for 10 minutes.</li>
+      <li><strong>Server logs:</strong> IP address, time, method, request path with secrets removed, and status; the web
+      server in front of the relay also records the user agent. Addresses that carry a connection secret are never logged.
+      Relay logs are rotated by size (at most 30 MB, about a week at current traffic) and erased whenever the server is
+      updated; web-server logs are rotated daily and deleted after 14 days.</li>
+      <li><strong>Support email:</strong> if you write to <a href="mailto:hello@vitalrelay.app">hello@vitalrelay.app</a>,
+      your message and email address are kept in our mailbox as long as needed to answer you and handle any follow-up,
+      and deleted on request.</li>
+      <li><strong>Waitlist:</strong> if you joined it on our website, your email address, used for one message when the
+      beta opens and then deleted.</li>
+      <li><strong>Database copies:</strong> before a server update we copy the relay database (the device, connection and
+      sign-in records above, never health data) on the same server, so that the update can be undone. These copies are not
+      shared and stay there until we delete them; Delete everything removes your data from the live database at once, not
+      from copies made earlier.</li>
     </ul>
     <p>The relay runs on a server in the European Union operated by our hosting provider on our behalf.</p>
+
+    <h2>What we process besides the core function</h2>
+    <p>Besides carrying requests and answers between your iPhone and the AI you connected, Vital Relay processes personal
+    data only for these purposes:</p>
+    <ul>
+      <li><strong>Push notifications</strong>, to wake the app or ask for your approval: the relay sends them through Apple
+      Push Notification service using the push token above. A notification carries the name of the AI and its request —
+      which data, for which dates (for example “sleep, last 7 days”) — never health values. Apple delivers it under its own
+      privacy policy.</li>
+      <li><strong>Server logs</strong>, as described above, only to run the service, find faults and stop abuse.</li>
+      <li><strong>Email</strong>: support messages, forwarded to our mailbox by Cloudflare Email Routing, used only to answer
+      you; waitlist addresses, used only for the launch message.</li>
+      <li><strong>Crash reports</strong>: the app contains no analytics or crash-reporting code. If you turned on “Share With
+      App Developers” in iOS, Apple may give us anonymous crash reports and usage statistics.</li>
+    </ul>
+    <p>Nothing else is collected. We use no analytics, advertising or tracking, set no cookies, do not sell or share personal
+    data, do not use it for profiling or to train AI models, and do not combine it with other data. Besides the AI you
+    connect, the only other companies involved are our hosting provider (the server), Cloudflare (domain names and email
+    forwarding) and Apple (push notifications).</p>
 
     <h2>Legal bases (GDPR)</h2>
     <p>We process health data on the basis of your explicit consent (Art. 9(2)(a) GDPR), which you give in the app before
